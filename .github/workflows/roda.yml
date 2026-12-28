@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - main
-      - perfil-mahoraga # só para testar a prévia; sai antes de publicar
   schedule:
     - cron: "17 3 * * *" # 00h17 em Brasília
   workflow_dispatch:

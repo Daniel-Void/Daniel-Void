@@ -1,0 +1,42 @@
+name: Girar a roda
+
+on:
+  push:
+    branches:
+      - main
+      - perfil-mahoraga # só para testar a prévia; sai antes de publicar
+  schedule:
+    - cron: "17 3 * * *" # 00h17 em Brasília
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: roda
+  cancel-in-progress: true
+
+jobs:
+  girar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      GITHUB_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Gerar os painéis com as contribuições de hoje
+        run: node scripts/gerar-roda.mjs dist
+
+      # A branch "roda" guarda só a versão mais recente dos SVGs.
+      - name: Publicar na branch roda
+        working-directory: dist
+        run: |
+          git init -q -b roda
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .
+          git commit -q -m "Atualiza a roda"
+          git push -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" roda

@@ -132,7 +132,7 @@ ${nucleos.map(([cx, cy, t, d]) => `<ellipse class="pu" style="--e:${d}s" cx="${c
 ${estrelas.map(([cx, cy, t, c], i) => `<g transform="translate(${cx} ${cy})"><path class="cn" style="--c:${c}s;--e:-${n(i * 0.7)}s" fill="#fff" d="M0 ${-t}L${n(t * 0.09)} ${n(-t * 0.09)}L${t} 0L${n(t * 0.09)} ${n(t * 0.09)}L0 ${t}L${n(-t * 0.09)} ${n(t * 0.09)}L${-t} 0L${n(-t * 0.09)} ${n(-t * 0.09)}Z"/></g>`).join('')}</g>
 <rect x="${E.w - 180}" width="164" height="${E.h}" fill="url(#dir)"/><rect width="${n(26 / e)}" height="${E.h}" fill="url(#esq)"/><rect y="${E.h - 160}" width="${E.w}" height="142" fill="url(#pe)"/>
 <path class="ab" fill="#000" d="M1200 -80${lado.join('')}L1200 ${E.h + 1300}Z"/></g>
-<path d="M${n(x + w - 9)} ${n(y)}h11v${n(h)}h-11ZM${n(x + 10)} ${n(y + h - 9)}h${n(w - 10)}v11h${n(10 - w)}Z"/>`)
+<path d="M${n(x + w - 13)} ${n(y)}h15v${n(h)}h-15ZM${n(x + 10)} ${n(y + h - 13)}h${n(w - 10)}v15h${n(10 - w)}Z"/>`)
   return h
 }
 

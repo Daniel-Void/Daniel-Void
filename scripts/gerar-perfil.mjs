@@ -1,6 +1,6 @@
 // Gera o perfil inteiro em fatias animadas que se encaixam, a partir de conteudo.json.
 //   node scripts/gerar-perfil.mjs          fatias/ e README.md
-//   node scripts/gerar-perfil.mjs roda X   só a fatia da roda, com as contribuições de hoje, na pasta X
+//   node scripts/gerar-perfil.mjs roda X   só a roda e os widgets, com as contribuições de hoje, na pasta X
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { COR, Fatia, contador, escapar, forma, medir, n, pincelada, risco, sorteio, tons } from './desenho.mjs'
 import { dadosDoPerfil, resumir } from './contribuicoes.mjs'
@@ -8,7 +8,7 @@ import { ALTURAS, ALT, FUNDO_WIDGETS, linhasDeWidgets, mapa, ritmo, ultima } fro
 
 const raiz = new URL('../', import.meta.url)
 const C = JSON.parse(readFileSync(new URL('conteudo.json', raiz)))
-const RODA_URL = `https://raw.githubusercontent.com/Daniel-Void/Daniel-Void/${process.env.PAINEL || 'painel'}/`
+const RODA_URL = 'https://raw.githubusercontent.com/Daniel-Void/Daniel-Void/painel/'
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
 
 // Duas montagens com as mesmas fatias: larga para computador, estreita para celular.
@@ -338,9 +338,8 @@ function final(M) {
 const nomes = (id) => [`${id}-larga.svg`, `${id}-estreita.svg`]
 
 async function gerarRoda(pasta) {
-  const dados = await dadosDoPerfil(), resumo = resumir(dados)
+  const resumo = resumir(await dadosDoPerfil())
   mkdirSync(pasta, { recursive: true })
-  if (process.env.GUARDAR_DADOS) writeFileSync(`${pasta}/dados.json`, JSON.stringify(dados))
   for (const m of Object.keys(MONTAGENS)) writeFileSync(`${pasta}/roda-${m}.svg`, painelRoda(preparar(m), resumo).svg())
   const desenhos = { mapa, ritmo, ultima }
   for (const m of Object.keys(MONTAGENS))

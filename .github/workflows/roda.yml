@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - main
-      - widgets # só durante a prévia
   schedule:
     - cron: "17 3 * * *" # 00h17 em Brasília
   workflow_dispatch:
@@ -24,9 +23,6 @@ jobs:
       contents: write
     env:
       GITHUB_TOKEN: ${{ github.token }}
-      # A prévia publica à parte, para não mexer na fatia do perfil no ar.
-      PAINEL: ${{ github.ref_name == 'widgets' && 'painel-previa' || 'painel' }}
-      GUARDAR_DADOS: ${{ github.ref_name == 'widgets' && '1' || '' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -43,16 +39,16 @@ jobs:
             git push
           fi
 
-      - name: Gerar a roda com as contribuições de hoje
+      - name: Gerar a roda e os widgets com as contribuições de hoje
         run: node scripts/gerar-perfil.mjs roda painel
 
-      # A branch "painel" guarda só a versão mais recente da fatia da roda.
+      # A branch "painel" guarda só a versão mais recente das fatias que mudam todo dia.
       - name: Publicar na branch painel
         working-directory: painel
         run: |
-          git init -q -b "$PAINEL"
+          git init -q -b painel
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add .
-          git commit -q -m "Atualiza a roda"
-          git push -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$PAINEL"
+          git commit -q -m "Atualiza a roda e os widgets"
+          git push -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" painel

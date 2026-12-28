@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - main
-      - perfil-animado # só durante a prévia
   schedule:
     - cron: "17 3 * * *" # 00h17 em Brasília
   workflow_dispatch:

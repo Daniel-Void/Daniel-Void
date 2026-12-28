@@ -1,4 +1,6 @@
-// Widgets que mudam todo dia com as contribuições. A lista "mostrar" de conteudo.json liga e desliga cada um.
+// Os widgets que mudam todo dia. A lista "mostrar", em conteudo.json, liga e desliga cada um.
+// Para criar um novo: faça uma função como as daqui, dê a ela uma altura em ALTURAS e um texto em ALT,
+// e coloque o nome em linhasDeWidgets e na lista de desenhos do gerar-perfil.mjs.
 import { COR, contador, medir, n, risco } from './desenho.mjs'
 
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
@@ -9,13 +11,14 @@ const plural = (v, um, varios) => (v === 1 ? um : varios)
 const numero = (v) => v.toLocaleString('pt-BR')
 const data = (d) => `${+d.slice(8)} de ${MESES_LONGOS[+d.slice(5, 7) - 1]}`
 
-// Sequência e semana dividem a mesma fatia: lado a lado no computador, empilhadas no celular.
+// Sequência e semana dividem a mesma fatia: lado a lado no computador, uma embaixo da outra no celular.
 const noRitmo = (mostrar) => ['sequencia', 'semana'].filter((id) => mostrar.includes(id))
 export const linhasDeWidgets = (mostrar) => ['mapa', 'ritmo', 'ultima'].filter((id) => (id === 'ritmo' ? noRitmo(mostrar).length : mostrar.includes(id)))
 export const ALTURAS = {
   larga: (id) => ({ mapa: 296, ritmo: 330, ultima: 200 })[id],
   estreita: (id, mostrar) => ({ mapa: 428, ritmo: 330 * noRitmo(mostrar).length, ultima: 214 })[id],
 }
+// Texto alternativo: é o que o leitor de tela fala, então descreva o que a imagem mostra.
 export const ALT = {
   mapa: (W) => `${W.mapa.titulo}: um traço para cada dia dos últimos 12 meses, mais forte quando contribuí mais.`,
   ritmo: (W) => noRitmo(W.mostrar).map((id) => ({
@@ -44,7 +47,7 @@ const golpe = (h, e) => `M0 0Q${arco(h, e * 0.5)} ${n(h * INC)} ${n(-h)}Q${arco(
 const rastro = (h, e) => `M${n(e * 0.5)} ${n(-h * 0.06)}Q${arco(h, e * 2.62)} ${n(h * INC * 0.9)} ${n(-h * 0.8)}Q${arco(h, e * 2.9)} ${n(e * 0.5)} ${n(-h * 0.06)}Z`
 
 const tituloCheio = (f, M, texto, aperto = 1) =>
-  f.titulo(texto.toUpperCase(), { x: M.L / 2, y: M.larga ? 66 : 60, tam: (M.larga ? 34 : 26) * aperto, folga: (M.larga ? 13 : 7) * aperto, inicio: 0.3 })
+  f.titulo(texto.toUpperCase(), { x: M.L / 2, y: M.larga ? 66 : 60, tam: (M.larga ? 34 : 26) * aperto, folga: (M.larga ? 13 : 7) * aperto, inicio: 0.3, max: M.L - 70 })
 
 // ---------- mapa do ano ----------
 
@@ -57,7 +60,7 @@ export function mapa(M, r, C) {
   tituloCheio(f, M, C.mapa.titulo)
   f.lascas(W ? 6 : 5, 0.35)
 
-  // quatro forças de traço, separadas pelos quartis dos dias ativos
+  // Quatro forças de traço. Separo pelos quartis dos seus dias ativos, então o mapa funciona com 50 ou 5.000 contribuições.
   const ordem = ativos.map((d) => d.total).sort((a, b) => a - b)
   const corte = [0.25, 0.5, 0.75].map((q) => ordem[Math.floor(q * (ordem.length - 1))] ?? 0)
   const forca = (v) => corte.filter((c) => v > c).length
@@ -66,7 +69,6 @@ export function mapa(M, r, C) {
   const porBloco = Math.ceil(colunas / blocos), altBloco = 7 * passo + 42, y0 = W ? 116 : 112
   const variantes = 3
   for (let k = 0; k < 4; k++) for (let v = 0; v < variantes; v++) {
-    // pincelada curta na diagonal, com as pontas desencontradas
     const c = passo * [0.44, 0.62, 0.82, 1.04][k], e = passo * [0.13, 0.2, 0.29, 0.4][k], j = () => (f.sorte() - 0.5) * e * 0.8
     const px = c * 0.36, py = c * 0.5
     f.defs.push(`<path id="dia${k}${v}" d="M${n(-px)} ${n(py)}L${n(-px * 0.5 - e * 0.5 + j())} ${n(py * 0.35)}L${n(px * 0.35 - e * 0.45)} ${n(-py * 0.55 + j())}L${n(px)} ${n(-py)}L${n(px * 0.55 + e * 0.5 + j())} ${n(-py * 0.3)}L${n(-px * 0.3 + e * 0.5)} ${n(py * 0.6 + j())}Z"/>`)
@@ -120,7 +122,7 @@ export function ritmo(M, r, C) {
   return f
 }
 
-const tituloMeio = (f, texto, x, y, largura, inicio) => f.titulo(texto.toUpperCase(), { x: x + largura / 2, y: y + 62, tam: 21, folga: 4, inicio, ciclo: 14 })
+const tituloMeio = (f, texto, x, y, largura, inicio) => f.titulo(texto.toUpperCase(), { x: x + largura / 2, y: y + 62, tam: 21, folga: 4, inicio, ciclo: 14, max: largura })
 
 const fraseSequencia = ({ atual, recorde }) => {
   if (!recorde.dias) return 'A primeira começa na próxima contribuição.'
@@ -128,7 +130,7 @@ const fraseSequencia = ({ atual, recorde }) => {
   return `Meu recorde é de ${recorde.dias} ${plural(recorde.dias, 'dia', 'dias')}, de ${data(recorde.de)} a ${data(recorde.ate)}.`
 }
 
-// Um golpe por dia do recorde. Os dias da sequência atual ficam dourados.
+// Um golpe para cada dia do recorde. Os dias da sequência atual ficam dourados.
 function sequencia(f, C, r, x, y, largura) {
   const { atual, recorde } = r, base = y + 236, alt = 84
   tituloMeio(f, C.titulo, x, y, largura, 0.3)
@@ -182,7 +184,7 @@ function semana(f, C, r, x, y, largura) {
 // ---------- última adaptação ----------
 
 export function ultima(M, r, C) {
-  const P = r.projetos.find((p) => !C.ultima.esconder.includes(p.nome)), W = M.larga
+  const P = r.projetos.find((p) => !(C.ultima.esconder ?? []).includes(p.nome)), W = M.larga
   const quando = P && `${P.ha === 0 ? 'Hoje' : P.ha === 1 ? 'Ontem' : `Há ${P.ha} dias`}, em ${data(P.data)}${P.linguagem ? `, com ${P.linguagem}` : ''}.`
   const f = M.nova('ultima', P ? `${C.ultima.titulo}: ${P.nome}. ${quando}` : C.ultima.titulo)
   tituloCheio(f, M, C.ultima.titulo, W ? 1 : 0.86)

@@ -1,51 +1,54 @@
-// Lê os dados públicos do perfil: o calendário de contribuições, ano a ano, e os repositórios públicos.
+// Aqui eu busco os números: o calendário de contribuições, ano a ano, e os repositórios públicos.
+// A consulta usa o GITHUB_TOKEN que a própria Action recebe, então você não precisa criar chave nenhuma.
 import { readFileSync } from 'node:fs'
 
-const USUARIO = 'Daniel-Void'
 const DIA = 864e5
 
-async function consultar(query, variables) {
+async function consultar(usuario, query, variables) {
   const resposta = await fetch('https://api.github.com/graphql', {
     method: 'POST',
-    headers: { authorization: `bearer ${process.env.GITHUB_TOKEN}`, 'user-agent': USUARIO },
-    body: JSON.stringify({ query, variables }),
+    headers: { authorization: `bearer ${process.env.GITHUB_TOKEN}`, 'user-agent': usuario },
+    body: JSON.stringify({ query, variables: { u: usuario, ...variables } }),
   })
   const corpo = await resposta.json()
+  if (corpo.errors?.some((e) => e.type === 'NOT_FOUND')) throw new Error(`Não achei o usuário "${usuario}" no GitHub. Confira o campo "usuario" em conteudo.json.`)
   if (!resposta.ok || corpo.errors) throw new Error(JSON.stringify(corpo.errors ?? corpo))
   return corpo.data.user
 }
 
-async function buscarDias() {
-  const { createdAt } = await consultar('query($u:String!){user(login:$u){createdAt}}', { u: USUARIO })
+// A API devolve no máximo um ano por consulta, por isso o laço começa no ano em que a conta foi criada.
+async function buscarDias(usuario) {
+  const { createdAt } = await consultar(usuario, 'query($u:String!){user(login:$u){createdAt}}')
   const agora = new Date()
   const dias = new Map()
   for (let ano = new Date(createdAt).getUTCFullYear(); ano <= agora.getUTCFullYear(); ano++) {
     const fim = new Date(Date.UTC(ano, 11, 31, 23, 59, 59))
-    const usuario = await consultar(
+    const resposta = await consultar(
+      usuario,
       `query($u:String!,$de:DateTime!,$ate:DateTime!){user(login:$u){contributionsCollection(from:$de,to:$ate){
         contributionCalendar{weeks{contributionDays{date contributionCount}}}}}}`,
-      { u: USUARIO, de: `${ano}-01-01T00:00:00Z`, ate: (fim < agora ? fim : agora).toISOString() },
+      { de: `${ano}-01-01T00:00:00Z`, ate: (fim < agora ? fim : agora).toISOString() },
     )
-    for (const semana of usuario.contributionsCollection.contributionCalendar.weeks)
+    for (const semana of resposta.contributionsCollection.contributionCalendar.weeks)
       for (const dia of semana.contributionDays) dias.set(dia.date, dia.contributionCount)
   }
   return [...dias].sort(([a], [b]) => a.localeCompare(b)).map(([data, total]) => ({ data, total }))
 }
 
-// A data de um projeto é a do último commit na branch principal, e não a do último push em qualquer branch.
-async function buscarProjetos() {
-  const usuario = await consultar(
+// Uso a data do último commit na branch principal. A do último push mudaria até com uma branch de teste.
+async function buscarProjetos(usuario) {
+  const resposta = await consultar(
+    usuario,
     `query($u:String!){user(login:$u){repositories(first:50,privacy:PUBLIC,isFork:false,ownerAffiliations:OWNER){nodes{
       name primaryLanguage{name} defaultBranchRef{target{... on Commit{committedDate}}}}}}}`,
-    { u: USUARIO },
   )
-  return usuario.repositories.nodes
-    .filter((r) => r.defaultBranchRef && r.name !== USUARIO)
+  return resposta.repositories.nodes
+    .filter((r) => r.defaultBranchRef && r.name !== usuario)
     .map((r) => ({ nome: r.name, linguagem: r.primaryLanguage?.name ?? '', data: r.defaultBranchRef.target.committedDate.slice(0, 10) }))
     .sort((a, b) => b.data.localeCompare(a.data))
 }
 
-// Dias seguidos com contribuição. O dia de hoje só conta quando já tem alguma, para a sequência não zerar de madrugada.
+// Dias seguidos com contribuição. Hoje só conta quando já tem alguma, senão a sequência zeraria toda madrugada.
 function sequencias(dias) {
   let recorde = { dias: 0 }, atual = { dias: 0 }
   dias.forEach((d, i) => {
@@ -56,12 +59,14 @@ function sequencias(dias) {
   return { atual, recorde }
 }
 
-// DADOS=arquivo.json permite testar o desenho sem chamar a API.
-export async function dadosDoPerfil() {
+// Com a variável DADOS apontando para um arquivo, uso os números dele e não chamo a API. É assim que a prévia funciona.
+export async function dadosDoPerfil(usuario) {
   if (process.env.DADOS) return JSON.parse(readFileSync(process.env.DADOS))
-  return { dias: await buscarDias(), projetos: await buscarProjetos() }
+  if (!process.env.GITHUB_TOKEN) throw new Error('Sem GITHUB_TOKEN. Na Action ele já vem pronto. No seu computador, use: node scripts/gerar-perfil.mjs previa')
+  return { dias: await buscarDias(usuario), projetos: await buscarProjetos(usuario) }
 }
 
+// Transforma o calendário nos números que aparecem no desenho. A roda tem 8 raios, então ela conta de 8 em 8 dias ativos.
 export function resumir({ dias, projetos }) {
   const ativos = dias.filter((d) => d.total > 0).length
   const ano = dias.slice(-364)

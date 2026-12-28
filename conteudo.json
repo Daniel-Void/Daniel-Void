@@ -16,6 +16,13 @@
     "titulo": "Adaptação",
     "legenda": "A roda avança um cabo a cada dia em que eu contribuo no GitHub. No oitavo, ela completa a volta e recomeça."
   },
+  "widgets": {
+    "mostrar": ["mapa", "sequencia", "semana", "ultima"],
+    "mapa": { "titulo": "Mapa do ano" },
+    "sequencia": { "titulo": "Sequência" },
+    "semana": { "titulo": "Semana em golpes" },
+    "ultima": { "titulo": "Última adaptação", "url": "https://github.com/Daniel-Void?tab=repositories", "esconder": [] }
+  },
   "projetos": {
     "titulo": "Projetos",
     "itens": [

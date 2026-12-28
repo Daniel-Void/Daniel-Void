@@ -12,7 +12,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: perfil
+  group: perfil-${{ github.ref_name }}
   cancel-in-progress: true
 
 jobs:
@@ -39,10 +39,10 @@ jobs:
             git push
           fi
 
-      - name: Gerar a roda com as contribuições de hoje
+      - name: Gerar a roda e os widgets com as contribuições de hoje
         run: node scripts/gerar-perfil.mjs roda painel
 
-      # A branch "painel" guarda só a versão mais recente da fatia da roda.
+      # A branch "painel" guarda só a versão mais recente das fatias que mudam todo dia.
       - name: Publicar na branch painel
         working-directory: painel
         run: |
@@ -50,5 +50,5 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add .
-          git commit -q -m "Atualiza a roda"
+          git commit -q -m "Atualiza a roda e os widgets"
           git push -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" painel

@@ -182,7 +182,7 @@ function rodaDourada(f, cx, cy, tam, nivel) {
 .chega{animation:chega 1.5s cubic-bezier(.2,.9,.2,1) .2s backwards}
 @keyframes aura{0%,25%{opacity:.16;transform:scale(.8)}36%{opacity:.75;transform:scale(1.04)}100%{opacity:.16;transform:scale(.8)}}
 .aura{animation:aura 5s ease-out infinite}
-@keyframes faisca{0%,26%{opacity:0;transform:translateY(-128px) scaleY(.4)}34%{opacity:1}48%,100%{opacity:0;transform:translateY(-176px) scaleY(1.15)}}
+@keyframes faisca{0%,26%{opacity:0;transform:translateY(-128px) scaleY(.4)}34%{opacity:1}48%,100%{opacity:0;transform:translateY(-158px) scaleY(1.1)}}
 .fa{opacity:0;animation:faisca 5s cubic-bezier(.1,.7,.3,1) infinite}`)
   const ponto = (g) => { const r = ((g - 90) * Math.PI) / 180; return `${n(200 * Math.cos(r))} ${n(200 * Math.sin(r))}` }
   const recorte = nivel === 0 ? '' : nivel === 8 ? 'M-210-210H210V210H-210Z' : `M0 0L${ponto(22.5 - nivel * 45)}A200 200 0 ${nivel > 4 ? 1 : 0} 1 ${ponto(22.5)}Z`

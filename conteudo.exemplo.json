@@ -1,0 +1,52 @@
+{
+  "usuario": "seu-usuario",
+  "nome": "Seu Nome",
+  "artes": { "banner": null, "bio": null, "roda": null, "projetos": null, "ferramentas": null, "final": null },
+  "links": [
+    { "texto": "Portfólio", "url": "https://github.com/seu-usuario" },
+    { "texto": "Projetos", "url": "https://github.com/seu-usuario?tab=repositories" }
+  ],
+  "bio": {
+    "titulo": "Diga em uma frase o que você faz",
+    "paragrafos": [
+      "Conte com o que você trabalha e que tipo de problema gosta de resolver.",
+      "Fale do que está construindo ou estudando agora.",
+      "Feche com o que as pessoas podem esperar de trabalhar com você."
+    ]
+  },
+  "roda": {
+    "titulo": "Constância",
+    "legenda": "A roda avança um raio a cada dia em que eu contribuo no GitHub. No oitavo, ela completa a volta e recomeça."
+  },
+  "widgets": {
+    "mostrar": ["mapa", "sequencia", "semana"],
+    "mapa": { "titulo": "Mapa do ano" },
+    "sequencia": { "titulo": "Sequência" },
+    "semana": { "titulo": "Semana em golpes" },
+    "ultima": { "titulo": "Último projeto", "esconder": [] }
+  },
+  "projetos": {
+    "titulo": "Projetos",
+    "itens": [
+      {
+        "nome": "Meu primeiro projeto",
+        "url": "https://github.com/seu-usuario?tab=repositories",
+        "texto": "O que ele faz, para quem serve e por que vale a pena abrir."
+      },
+      {
+        "nome": "Outro projeto",
+        "url": "https://github.com/seu-usuario?tab=repositories",
+        "texto": "Pode ter quantos projetos quiser. Cada um vira uma fatia com o próprio link."
+      }
+    ]
+  },
+  "ferramentas": {
+    "titulo": "Ferramentas",
+    "icones": [
+      ["html", "HTML"], ["css", "CSS"], ["javascript", "JavaScript"], ["python", "Python"],
+      ["git", "Git"], ["github", "GitHub"], ["react", "React"], ["figma", "Figma"]
+    ],
+    "texto": "Escreva aqui o que não tem ícone, como bibliotecas, métodos e serviços que você usa."
+  },
+  "final": ["Uma frase curta sua.", "Outra que completa a ideia.", "E a que fecha a página."]
+}

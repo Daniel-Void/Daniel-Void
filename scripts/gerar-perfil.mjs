@@ -1,23 +1,33 @@
-// Gera o perfil inteiro em fatias animadas que se encaixam, a partir de conteudo.json.
-//   node scripts/gerar-perfil.mjs          fatias/ e README.md
-//   node scripts/gerar-perfil.mjs roda X   só a roda e os widgets, com as contribuições de hoje, na pasta X
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { COR, Fatia, contador, escapar, forma, medir, n, pincelada, risco, sorteio, tons } from './desenho.mjs'
+// Este é o arquivo principal. Ele lê conteudo.json e desenha o perfil em fatias que se encaixam.
+//   node scripts/gerar-perfil.mjs               gera fatias/ e README.md
+//   node scripts/gerar-perfil.mjs roda painel   gera na pasta painel/ só o que muda todo dia (é a Action que usa)
+//   node scripts/gerar-perfil.mjs previa        gera tudo com números de exemplo e um previa.html para abrir no navegador
+// Por que fatias? Uma imagem só não aceita vários links. Cortada, cada pedaço leva o seu.
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { COR, Fatia, contador, escapar, forma, limpar, medir, n, pincelada, quebrar, risco, rodaPadrao, sorteio, tons } from './desenho.mjs'
 import { dadosDoPerfil, resumir } from './contribuicoes.mjs'
 import { ALTURAS, ALT, FUNDO_WIDGETS, linhasDeWidgets, mapa, ritmo, ultima } from './widgets.mjs'
 
+// Erro que eu escrevi aparece só com o recado. Os outros mostram o caminho completo, para dar para investigar.
+process.on('uncaughtException', (e) => { console.error(`\n${e.constructor === Error ? e.message : e.stack}\n`); process.exit(1) })
+
 const raiz = new URL('../', import.meta.url)
-const C = JSON.parse(readFileSync(new URL('conteudo.json', raiz)))
-const RODA_URL = 'https://raw.githubusercontent.com/Daniel-Void/Daniel-Void/painel/'
+const C = lerConteudo()
+// Na Action, o próprio GitHub diz o nome do repositório. No seu computador, vale o repositório de perfil: usuario/usuario.
+const REPO = process.env.GITHUB_REPOSITORY ?? `${C.usuario}/${C.usuario}`
+const RODA_URL = `https://raw.githubusercontent.com/${REPO}/painel/`
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
 
-// Duas montagens com as mesmas fatias: larga para computador, estreita para celular.
+// São duas montagens com as mesmas fatias: larga para computador, estreita para celular.
+// Estas são as alturas com arte. Se o seu texto precisar de mais espaço, a fatia cresce sozinha.
 const MONTAGENS = {
   larga: { L: 846, alturas: { banner: 282, links: 74, bio: 520, roda: 440, projetos: 350, projeto: 118, ferramentas: 380, final: 520 } },
   estreita: { L: 420, alturas: { banner: 140, links: 62, bio: 1068, roda: 722, projetos: 440, projeto: 176, ferramentas: 800, final: 590 } },
 }
 
-// Respingos do fundo: [grupo, x, y dentro da fatia, escala, opacidade, espelhado]. Alguns atravessam a emenda de propósito.
+// Respingos do fundo: [desenho, x, y dentro da fatia, escala, opacidade].
+// Alguns atravessam a emenda de propósito: é isso que faz as fatias parecerem uma imagem só.
 const FUNDO = {
   larga: {
     links: [['d', 600, -30, 1.2, 0.2], ['c', -30, -20, 1.1, 0.22]],
@@ -43,13 +53,58 @@ const FUNDO = {
   },
 }
 
+// ---------- leitura ----------
+
+// Confere o conteudo.json antes de desenhar, para o erro dizer o que arrumar.
+function lerConteudo() {
+  let c
+  try { c = JSON.parse(readFileSync(new URL('conteudo.json', raiz))) }
+  catch (e) { throw new Error(`O conteudo.json está com erro de escrita, quase sempre uma vírgula ou aspas: ${e.message}`) }
+  const erro = (m) => { throw new Error(`conteudo.json: ${m}`) }
+  if (!c.usuario) erro('falta "usuario", o seu nome de usuário no GitHub.')
+  if (c.links.length > 2) erro('"links" aceita até 2, porque eles dividem a mesma linha.')
+  if (c.final.length !== 3) erro('"final" precisa de 3 frases.')
+  const icones = forma('icones')
+  for (const [id] of c.ferramentas.icones)
+    if (!icones[id]) erro(`não tenho o ícone "${id}". Tenho: ${Object.keys(icones).join(', ')}. Para baixar outro: node scripts/adicionar-icone.mjs ${id}`)
+  // Limpa os textos, mas deixa os endereços e os nomes de arquivo como você escreveu.
+  const fixos = ['usuario', 'url', 'artes', 'mostrar', 'esconder']
+  const passar = (v) => typeof v === 'string' ? limpar(v) : Array.isArray(v) ? v.map(passar)
+    : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, fixos.includes(k) ? x : passar(x)])) : v
+  return passar(c)
+}
+
+// Cada lugar do perfil aceita uma arte. Sem arte, a fatia usa uma versão só com texto.
+const guardadas = {}
+function arte(lugar) {
+  const nome = C.artes?.[lugar]
+  if (!nome) return null
+  return (guardadas[nome] ??= JSON.parse(readFileSync(new URL(`artes/${nome}.json`, raiz))))
+}
+
 // ---------- montagem ----------
 
+// Cada fatia precisa saber a altura das outras para se posicionar na página.
+// Por isso desenho duas vezes: um rascunho para medir os textos e depois a versão final.
 function preparar(nome) {
-  const { L, alturas: a } = MONTAGENS[nome]
-  const linhas = [['banner', a.banner], ['links', a.links], ['bio', a.bio], ['roda', a.roda],
+  const rascunho = montar(nome, {}), alturas = {}
+  const medidas = [['bio', bio, 'bio', 34], ['ferramentas', ferramentas, 'ferramentas', 30], ['final', final, 'final', 30],
+    ...C.projetos.itens.map((_, i) => [`projeto${i + 1}`, (M) => projeto(M, i), null, 16])]
+  for (const [id, desenhar, lugar, margem] of medidas) {
+    const f = desenhar(rascunho), precisa = Math.ceil(f.fim + margem)
+    alturas[id] = lugar && !arte(lugar) ? precisa : f.fim + 4 <= f.h ? f.h : precisa
+  }
+  const legenda = fimDaLegenda(nome), padrao = rascunho.a.roda
+  alturas.roda = legenda + 4 <= padrao ? padrao : Math.ceil(legenda + 28)
+  if (!arte('projetos')) alturas.projetos = nome === 'larga' ? 150 : 120
+  return montar(nome, alturas)
+}
+
+function montar(nome, medidas) {
+  const { L, alturas } = MONTAGENS[nome], a = { ...alturas, ...medidas }
+  const linhas = [['banner', a.banner], ...(C.links.length ? [['links', a.links]] : []), ['bio', a.bio], ['roda', a.roda],
     ...linhasDeWidgets(C.widgets.mostrar).map((id) => [id, ALTURAS[nome](id, C.widgets.mostrar)]), ['projetos', a.projetos],
-    ...C.projetos.itens.map((_, i) => [`projeto${i + 1}`, a.projeto]), ['ferramentas', a.ferramentas], ['final', a.final]]
+    ...C.projetos.itens.map((_, i) => [`projeto${i + 1}`, a[`projeto${i + 1}`] ?? a.projeto]), ['ferramentas', a.ferramentas], ['final', a.final]]
   const y = {}, h = {}
   let soma = 0
   for (const [id, alt] of linhas) { y[id] = soma; h[id] = alt; soma += alt }
@@ -59,13 +114,17 @@ function preparar(nome) {
     if (id !== 'banner') f.fundo(fundo)
     return f
   }
-  return { nome, L, larga: nome === 'larga', nova }
+  return { nome, L, larga: nome === 'larga', nova, a }
 }
 
 // ---------- fatias ----------
 
 function banner(M) {
-  const B = forma('banner'), e = M.L / 846, f = M.nova('banner', C.nome)
+  const B = arte('banner')
+  if (!B) return bannerDeTexto(M)
+  if (!B.letras) return bannerDeImagem(M, B)
+  // Este é o meu: textura, figura, roda e letras em camadas separadas, para cada uma se mexer do seu jeito.
+  const e = M.L / 846, f = M.nova('banner', C.nome)
   f.defs.push(`<linearGradient id="some" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000"/></linearGradient>`)
   f.estilo('banner', `@keyframes vem{from{opacity:0}}
 @keyframes deriva{from{transform:translate(0,0)}to{transform:translate(-9px,7px)}}
@@ -86,6 +145,28 @@ ${B.letras.map((l, i) => `<g class="lt" style="--e:${n(0.5 + i * 0.12)}s">${cama
   return f
 }
 
+// Sem arte: seu nome em letras grandes, a roda girando em cima e respingos atrás.
+function bannerDeTexto(M) {
+  const f = M.nova('banner', C.nome), W = M.larga, e = M.L / 846, R = arte('roda') ?? rodaPadrao()
+  f.fundo([['b', 520, -20, 1.9, 0.4], ['d', -30, -20, 1.8, 0.35], ['a', 40, 130, 1.5, 0.3], ['c', 640, 90, 1.5, 0.35]].map(([g, x, y, s, op]) => [g, x * e, y * e, s * e, op]))
+  f.estilo('rodinha', `@keyframes catraca{${quadrosCatraca(0)}}
+.rd{animation:catraca 40s 1.4s infinite}`)
+  f.add(`<g transform="translate(${n(M.L / 2)} ${W ? 88 : 46}) scale(${W ? 0.46 : 0.25})"><g class="rd"><g transform="translate(-128 -128)"><path fill-rule="evenodd" fill="#77746b" d="${R.base}"/><path fill-rule="evenodd" fill="${COR.claro}" d="${R.luz}"/></g></g></g>`)
+  f.titulo(C.nome.toUpperCase(), { x: M.L / 2, y: W ? 220 : 114, tam: W ? 66 : 33, folga: W ? 16 : 7, inicio: 0.4, max: M.L - (W ? 110 : 56) })
+  f.lascas(W ? 14 : 8, 0.8)
+  return f
+}
+
+// Arte deitada, na proporção 3 por 1, já com o seu nome desenhado nela.
+function bannerDeImagem(M, B) {
+  const f = M.nova('banner', C.nome)
+  f.estilo('chegada', `@keyframes vem{from{opacity:0}}
+.tx{animation:vem 1.6s ease-out backwards}`)
+  f.add(`<g class="tx" transform="scale(${n((M.L / B.w) * 1000) / 1000})">${tons(B.p)}</g>`)
+  f.lascas(M.larga ? 14 : 8, 0.8)
+  return f
+}
+
 function sublinhado(f, x, y, w, inicio, esp = 1.6) {
   f.estilo('sub', `@keyframes traca{0%{transform:scaleX(0)}9%,88%{transform:scaleX(1);opacity:1}94%{transform:scaleX(1);opacity:0}94.1%,100%{transform:scaleX(0);opacity:0}}
 .s{animation:traca 9s cubic-bezier(.3,.1,.2,1) var(--e) infinite backwards}`)
@@ -100,17 +181,18 @@ function seta(f, x, y, t) {
 }
 
 function botao(M, i) {
-  const meia = M.L / 2, link = C.links[i], f = M.nova('links', link.texto, i * meia, meia)
+  const meia = M.L / C.links.length, link = C.links[i], f = M.nova('links', link.texto, i * meia, meia)
   const tam = M.larga ? 23 : 16.5, folga = tam * 0.22, x = meia / 2 - tam * 0.5, y = f.h / 2 + tam * 0.3
-  const w = f.titulo(link.texto.toUpperCase(), { x, y, tam, folga, inicio: 0.9 + i * 0.35, ciclo: 12 })
+  const w = f.titulo(link.texto.toUpperCase(), { x, y, tam, folga, inicio: 0.9 + i * 0.35, ciclo: 12, max: meia - tam * 3 })
   sublinhado(f, x - w / 2, y + tam * 0.5, w, 1.8 + i * 0.4)
   seta(f, x + w / 2 + tam * 0.6, y, tam * 0.5)
   f.lascas(3)
   return f
 }
 
-function arteEspaco(f, x, y, w) {
-  const E = forma('espaco'), e = w / E.w, h = E.h * e
+// A arte da bio: a câmera se aproxima devagar, e as bordas somem no preto para a imagem não parecer colada.
+function arteDaBio(f, E, x, y, w) {
+  const e = w / E.w, h = E.h * e
   f.estilo('camera', `@keyframes camera{from{transform:scale(1)}to{transform:scale(1.05)}}
 .cam{transform-origin:330px 330px;animation:camera 13s ease-in-out infinite alternate}
 @keyframes cintila{0%,100%{transform:scale(.2) rotate(0deg);opacity:0}50%{transform:scale(1) rotate(45deg);opacity:1}}
@@ -119,9 +201,8 @@ function arteEspaco(f, x, y, w) {
 .ab{transform:translate(1100px,-1500px);animation:abre 1.5s cubic-bezier(.6,0,.25,1) .35s backwards}
 @keyframes pulsa{0%,100%{opacity:.12}50%{opacity:.6}}
 .pu{animation:pulsa 5s ease-in-out var(--e) infinite}`)
-  // estrelas e galáxias que já existem na arte
-  const estrelas = [[611, 108, 40, 3.6], [588, 365, 44, 4.4], [84, 637, 56, 5.2], [106, 62, 22, 3.1], [641, 151, 16, 2.7], [612, 440, 26, 3.9], [125, 586, 18, 3.4]]
-  const nucleos = [[176, 1050, 95, 0], [590, 905, 70, -1.6], [38, 868, 46, -3], [46, 965, 40, -2.2]]
+  // Opcional, dentro do arquivo da arte: estrelas que piscam [x, y, tamanho, segundos] e névoas que pulsam [x, y, raio, atraso].
+  const estrelas = E.estrelas ?? [], nucleos = E.nevoas ?? []
   f.defs.push(`<radialGradient id="nucleo"><stop offset="0" stop-color="#fff"/><stop offset=".35" stop-color="${COR.claro}" stop-opacity=".5"/><stop offset="1" stop-color="${COR.claro}" stop-opacity="0"/></radialGradient>
 <linearGradient id="dir"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000"/></linearGradient>
 <linearGradient id="pe" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000"/></linearGradient>
@@ -139,13 +220,14 @@ ${estrelas.map(([cx, cy, t, c], i) => `<g transform="translate(${cx} ${cy})"><pa
 }
 
 function bio(M) {
-  const B = C.bio, f = M.nova('bio', `${B.titulo}. ${B.paragrafos.join(' ')}`)
+  const B = C.bio, f = M.nova('bio', `${B.titulo}. ${B.paragrafos.join(' ')}`), E = arte('bio')
   let x, y, limite, tam, tt
-  if (M.larga) { arteEspaco(f, 0, 0, f.h * (736 / 1076)); x = 392; y = 74; limite = 414; tam = 18.6; tt = 25 }
-  else { arteEspaco(f, 0, 0, 420); x = 28; y = 668 - 20; limite = 366; tam = 18.4; tt = 23.5 }
+  if (M.larga) { x = E ? 392 : 44; y = 74; limite = E ? 414 : 758; tam = 18.6; tt = 25 }
+  else { x = 28; y = E ? 648 : 60; limite = 366; tam = 18.4; tt = 23.5 }
+  if (E) arteDaBio(f, E, 0, 0, M.larga ? 520 * (736 / 1076) : 420)
   f.lascas(M.larga ? 9 : 7, 0.4)
   const linhas = quebrarTitulo(B.titulo, tt, limite)
-  linhas.forEach((l, i) => f.titulo(l, { x, y: y + i * tt * 1.32, tam: tt, ancora: 'inicio', inicio: 0.6 + i * 0.35, ciclo: 16, pincel: i === 0 }))
+  linhas.forEach((l, i) => f.titulo(l, { x, y: y + i * tt * 1.32, tam: tt, ancora: 'inicio', inicio: 0.6 + i * 0.35, ciclo: 16, pincel: i === 0, max: limite }))
   y += (linhas.length - 1) * tt * 1.32 + tam * 2.15
   B.paragrafos.forEach((p, i) => { y = f.texto(p, { x, y, tam, limite, altura: 1.46, inicio: 1.5 + i * 0.75 }) + tam * 0.62 })
   return f
@@ -160,7 +242,7 @@ function quebrarTitulo(t, tam, limite) {
   return linhas.map((l) => l.join(' '))
 }
 
-// Giro em catraca do tema: recua 8°, passa 3° do ponto e assenta em 850 ms, a cada 5 s.
+// Giro em catraca: a roda recua 8°, passa 3° do ponto e assenta. Leva 850 ms e se repete a cada 5 s.
 function quadrosCatraca(inicio) {
   const passo = 5000, ciclo = passo * 8, p = (ms) => `${n((ms / ciclo) * 100)}%`
   let q = ''
@@ -174,8 +256,9 @@ function quadrosCatraca(inicio) {
   return q + `100%{transform:rotate(${inicio + 360}deg)}`
 }
 
+// Os raios já conquistados ficam dourados: desenho a roda duas vezes e recorto a dourada no ângulo certo.
 function rodaDourada(f, cx, cy, tam, nivel) {
-  const R = forma('roda'), ini = nivel * 45
+  const R = arte('roda') ?? rodaPadrao(), ini = nivel * 45
   f.estilo('roda', `@keyframes giro{${nivel === 8
     ? '0%,62.5%{transform:rotate(0deg);animation-timing-function:cubic-bezier(.22,.9,.2,1)}81.25%,100%{transform:rotate(360deg)}'
     : quadrosCatraca(ini)}}
@@ -197,6 +280,7 @@ ${[0, 1, 2, 3, 4, 5, 6, 7].map((i) => `<g transform="rotate(${i * 45})"><path cl
 <g class="chega"><g class="roda">${par('#B9B4A6', COR.osso)}<g clip-path="url(#ganhos)">${par(COR.ouro, COR.brilho)}</g></g></g></g>`)
 }
 
+// Barras inclinadas, uma por semana, com o maior valor escrito em cima do pico.
 function grafico(f, x, y, largura, altura, semanas, tam) {
   const maior = Math.max(...semanas.map((s) => s.total), 1), passo = largura / semanas.length, inc = 0.35
   f.estilo('traco', `@keyframes cresce{0%{transform:scaleY(0)}4%,100%{transform:scaleY(1)}}
@@ -220,10 +304,16 @@ function grafico(f, x, y, largura, altura, semanas, tam) {
   }
 }
 
+// A legenda fica por último na fatia da roda, então é ela que decide se a fatia precisa crescer.
+function fimDaLegenda(nome) {
+  const W = nome === 'larga', tam = W ? 16.5 : 16
+  return (W ? 412 : 646) + (quebrar(C.roda.legenda, 'texto', tam, W ? 780 : 360).length - 1) * tam * 1.4
+}
+
 function painelRoda(M, r) {
   const plural = (v, um, varios) => (v === 1 ? um : varios), T = C.roda, W = M.larga
   const f = M.nova('roda', `${T.titulo}. Roda em ${r.nivel} de 8, com ${r.ativos} ${plural(r.ativos, 'dia ativo', 'dias ativos')} e ${r.voltas} ${plural(r.voltas, 'volta completa', 'voltas completas')}. ${r.totalAno} contribuições nos últimos 12 meses. ${T.legenda}`)
-  f.titulo(T.titulo.toUpperCase(), { x: M.L / 2, y: W ? 72 : 62, tam: W ? 34 : 27, folga: W ? 13 : 8, inicio: 0.3 })
+  f.titulo(T.titulo.toUpperCase(), { x: M.L / 2, y: W ? 72 : 62, tam: W ? 34 : 27, folga: W ? 13 : 8, inicio: 0.3, max: M.L - 70 })
   f.lascas(W ? 7 : 7, 0.4)
   const cx = W ? 186 : 210, cy = W ? 250 : 224
   rodaDourada(f, cx, cy, W ? 250 : 240, r.nivel)
@@ -241,6 +331,7 @@ function painelRoda(M, r) {
   return f
 }
 
+// Luz suave atrás das figuras, para o preto delas não sumir no fundo.
 function aura(f, id, cx, cy, rx, ry, op) {
   f.defs.push(`<radialGradient id="${id}"><stop offset="0" stop-color="${COR.claro}" stop-opacity="${op}"/><stop offset=".6" stop-color="${COR.claro}" stop-opacity="${n(op * 0.36)}"/><stop offset="1" stop-color="${COR.claro}" stop-opacity="0"/></radialGradient>`)
   f.estilo('aurab', `@keyframes aurab{0%,100%{opacity:.62}50%{opacity:1}}
@@ -249,7 +340,12 @@ function aura(f, id, cx, cy, rx, ry, op) {
 }
 
 function projetos(M) {
-  const f = M.nova('projetos', C.projetos.titulo), A = forma('agachado'), W = M.larga
+  const f = M.nova('projetos', C.projetos.titulo), A = arte('projetos'), W = M.larga
+  if (!A) {
+    f.lascas(W ? 10 : 7, 0.7)
+    f.titulo(C.projetos.titulo.toUpperCase(), { x: W ? 44 : 28, y: W ? 98 : 78, tam: W ? 52 : 34, folga: W ? 10 : 8, ancora: 'inicio', inicio: 0.4, max: M.L - (W ? 88 : 56) })
+    return f
+  }
   const w = W ? 352 : 330, e = w / A.w, x = M.L - w + 2, y = f.h - A.h * e + (W ? 2 : 0)
   f.lascas(W ? 10 : 7, 0.7)
   aura(f, 'aa', n(x + w * 0.54), n(y + A.h * e * 0.5), w * 0.6, A.h * e * 0.5, 0.55)
@@ -261,9 +357,11 @@ function projetos(M) {
 .fi{opacity:0;animation:fio 6s ease-in infinite}
 @keyframes ponta{0%,86%,100%{transform:scale(0) rotate(0)}90%{transform:scale(1) rotate(40deg)}}
 .po{transform:scale(0);animation:ponta 6s ease-out infinite}`)
-  f.add(`<g transform="translate(${n(x)} ${n(y)}) scale(${n(e * 1000) / 1000})"><g class="en"><g class="fo"><path d="${A.sil}"/>${tons(A.p)}
-<path class="fi" fill="#fff" d="M4 526L60 484L66 490Z"/><g transform="translate(6 524)"><path class="po" fill="#fff" d="M0 -46L4 -4L46 0L4 4L0 46L-4 4L-46 0L-4 -4Z"/></g></g></g></g>`)
-  f.titulo(C.projetos.titulo.toUpperCase(), { x: W ? 44 : 28, y: W ? 196 : 84, tam: W ? 52 : 34, folga: W ? 10 : 8, ancora: 'inicio', inicio: 0.4 })
+  // Opcional, dentro do arquivo da arte: "fio" é um pedaço do desenho que relampeja, e "ponta" é onde a faísca aparece.
+  const golpe = A.fio ? `
+<path class="fi" fill="#fff" d="${A.fio}"/><g transform="translate(${A.ponta.join(' ')})"><path class="po" fill="#fff" d="M0 -46L4 -4L46 0L4 4L0 46L-4 4L-46 0L-4 -4Z"/></g>` : ''
+  f.add(`<g transform="translate(${n(x)} ${n(y)}) scale(${n(e * 1000) / 1000})"><g class="en"><g class="fo"><path d="${A.sil}"/>${tons(A.p)}${golpe}</g></g></g>`)
+  f.titulo(C.projetos.titulo.toUpperCase(), { x: W ? 44 : 28, y: W ? 196 : 84, tam: W ? 52 : 34, folga: W ? 10 : 8, ancora: 'inicio', inicio: 0.4, max: W ? 440 : 364 })
   return f
 }
 
@@ -273,7 +371,7 @@ function projeto(M, i) {
   f.add(`<path transform="translate(${x} 1)" fill="${COR.osso}" opacity=".5" d="${risco(larg, 1.3, f.sorte)}"/>`)
   f.lascas(W ? 5 : 4, 0.35)
   const y = W ? 48 : 44
-  const w = f.titulo(P.nome, { x, y, tam, folga: 0.6, ancora: 'inicio', inicio: 0.4 + i * 0.3, ciclo: 15 })
+  const w = f.titulo(P.nome, { x, y, tam, folga: 0.6, ancora: 'inicio', inicio: 0.4 + i * 0.3, ciclo: 15, max: larg - tam * 1.2 })
   sublinhado(f, x, y + tam * 0.36, w, 1.4 + i * 0.4, 1.7)
   seta(f, x + w + tam * 0.5, y - 1, tam * 0.5)
   f.texto(P.texto, { x, y: y + (W ? 41 : 42), tam: W ? 17.6 : 18, limite: larg, altura: 1.42, inicio: 1 + i * 0.3 })
@@ -283,23 +381,31 @@ function projeto(M, i) {
 function ferramentas(M) {
   const F = C.ferramentas, W = M.larga, D = forma('icones')
   const f = M.nova('ferramentas', `${F.titulo}: ${F.icones.map(([, nome]) => nome).join(', ')}. ${F.texto}`)
-  f.titulo(F.titulo.toUpperCase(), { x: M.L / 2, y: W ? 76 : 66, tam: W ? 34 : 26, folga: W ? 13 : 7, inicio: 0.3 })
+  f.titulo(F.titulo.toUpperCase(), { x: M.L / 2, y: W ? 76 : 66, tam: W ? 34 : 26, folga: W ? 13 : 7, inicio: 0.3, max: M.L - 70 })
   f.lascas(6, 0.35)
   f.estilo('icone', `@keyframes brota{from{opacity:0;transform:translateY(12px) scale(.6)}}
 @keyframes vaga{0%,9%,100%{transform:translateY(0);opacity:1}4.5%{transform:translateY(-5px);opacity:.55}}
 .i{animation:brota .6s cubic-bezier(.2,.9,.2,1) var(--e) backwards,vaga 9s ease-in-out calc(var(--v) + 3s) infinite}`)
-  const col = W ? 8 : 4, passo = W ? 72 : 90, lado = W ? 34 : 38, x0 = W ? 44 : 420 / 2 - (4 * 90) / 2 + 26, y0 = W ? 122 : 110, py = W ? 76 : 78
+  const S = arte('ferramentas'), col = W ? 8 : 4, passo = W ? (S ? 72 : 103) : 90, lado = W ? 34 : 38, x0 = W ? 44 : 420 / 2 - (4 * 90) / 2 + 26, y0 = W ? 122 : 110, py = W ? 76 : 78
+  const depois = y0 + Math.ceil(F.icones.length / col) * py
   F.icones.forEach(([id], i) => {
     const c = i % col, l = Math.floor(i / col)
     f.add(`<g transform="translate(${n(x0 + c * passo)} ${n(y0 + l * py)})"><g class="i" style="--e:${n(0.8 + i * 0.06)}s;--v:${n((c + l * 1.5) * 0.18)}s"><path fill="${COR.osso}" transform="scale(${n((lado / 24) * 100) / 100})" d="${D[id]}"/></g></g>`)
   })
-  sprite(f, W ? 660 : 128, W ? 98 : 590, W ? 1.72 : 1.64)
-  f.texto(F.texto, W ? { x: 44, y: 306, tam: 17.4, limite: 600, altura: 1.44, inicio: 1.6 } : { x: 210, y: 440, tam: 18, limite: 362, ancora: 'meio', altura: 1.42, inicio: 1.6 })
+  // No computador a figura fica ao lado dos ícones. No celular ela vem depois do texto, onde ele terminar.
+  if (S && W) sprite(f, S, 660, 98, 1.72)
+  const fim = f.texto(F.texto, W ? { x: 44, y: depois + 32, tam: 17.4, limite: S ? 600 : 758, altura: 1.44, inicio: 1.6 } : { x: 210, y: depois + 18, tam: 18, limite: 362, ancora: 'meio', altura: 1.42, inicio: 1.6 })
+  if (S && !W) {
+    const y = Math.max(590, fim)
+    sprite(f, S, 128, y, 1.64)
+    f.fim = y + 112 * 1.64 - 10
+  }
   return f
 }
 
-function sprite(f, x, y, e) {
-  const S = forma('sprite'), q = S.quadros.length, dur = 1.9
+// Pixel art quadro a quadro: todos os quadros estão no arquivo, e o CSS mostra um de cada vez.
+function sprite(f, S, x, y, e) {
+  const q = S.quadros.length, dur = 1.9
   f.estilo('sprite', `@keyframes quadro{0%{visibility:visible}${100 / q}%,100%{visibility:hidden}}
 .q{visibility:hidden;animation:quadro ${dur}s step-end infinite}.q0{visibility:visible}`)
   aura(f, 'as', n(x + 50 * e), n(y + 62 * e), 66 * e, 62 * e, 0.42)
@@ -308,7 +414,8 @@ function sprite(f, x, y, e) {
 }
 
 function final(M) {
-  const f = M.nova('final', C.final.join(' ')), A = forma('flutuando'), W = M.larga
+  const f = M.nova('final', C.final.join(' ')), A = arte('final'), W = M.larga
+  if (!A) return finalDeTexto(f, W, M.L)
   const e = W ? 0.475 : 0.44, w = A.w * e, x = M.L / 2 - w / 2, y = W ? 34 : 104, meio = M.L / 2, pe = y + A.h * e
   f.lascas(W ? 16 : 10, 0.8)
   aura(f, 'af', meio, n(y + A.h * e * 0.5), w * 0.82, A.h * e * 0.52, 0.5)
@@ -322,14 +429,24 @@ function final(M) {
 <g class="sb"><g class="fl"><g transform="translate(${n(x)} ${n(y)}) scale(${e})"><path d="${A.sil}"/>${tons(A.p)}</g></g></g>`)
   const [a, b, c] = C.final
   if (W) {
-    const t = 21, bloco = (txt, bx, anc, ini) => quebrarTitulo(txt, t, 220).forEach((l, i) => f.titulo(l, { x: bx, y: 190 + i * 31, tam: t, ancora: anc, inicio: ini + i * 0.3, ciclo: 17, pincel: i === 0 }))
+    const t = 21, bloco = (txt, bx, anc, ini) => quebrarTitulo(txt, t, 220).forEach((l, i) => f.titulo(l, { x: bx, y: 190 + i * 31, tam: t, ancora: anc, inicio: ini + i * 0.3, ciclo: 17, pincel: i === 0, max: 220 }))
     bloco(a, 44, 'inicio', 0.8); bloco(b, M.L - 44, 'fim', 1.6)
-    f.titulo(c, { x: meio, y: 478, tam: t, inicio: 2.6, ciclo: 17 })
+    f.titulo(c, { x: meio, y: 478, tam: t, inicio: 2.6, ciclo: 17, max: 758 })
   } else {
-    f.titulo(a, { x: meio, y: 42, tam: 18, inicio: 0.6, ciclo: 17 })
-    f.titulo(b, { x: meio, y: 72, tam: 18, inicio: 1.2, ciclo: 17 })
+    f.titulo(a, { x: meio, y: 42, tam: 18, inicio: 0.6, ciclo: 17, max: 364 })
+    f.titulo(b, { x: meio, y: 72, tam: 18, inicio: 1.2, ciclo: 17, max: 364 })
     quebrarTitulo(c, 18, 340).forEach((l, i) => f.titulo(l, { x: meio, y: pe + 50 + i * 27, tam: 18, inicio: 2 + i * 0.4, ciclo: 17, pincel: i === 0 }))
   }
+  return f
+}
+
+function finalDeTexto(f, W, L) {
+  let y = W ? 74 : 62
+  f.lascas(W ? 16 : 10, 0.8)
+  C.final.forEach((frase, k) => quebrarTitulo(frase, W ? 25 : 19, L - 80).forEach((l, i) => {
+    f.titulo(l, { x: L / 2, y, tam: W ? 25 : 19, inicio: 0.6 + k * 0.7 + i * 0.3, ciclo: 17, pincel: i === 0, max: L - 60 })
+    y += W ? 44 : 34
+  }))
   return f
 }
 
@@ -337,8 +454,9 @@ function final(M) {
 
 const nomes = (id) => [`${id}-larga.svg`, `${id}-estreita.svg`]
 
+// Roda todo dia na Action. Só mexe no que depende das contribuições.
 async function gerarRoda(pasta) {
-  const resumo = resumir(await dadosDoPerfil())
+  const resumo = resumir(await dadosDoPerfil(C.usuario))
   mkdirSync(pasta, { recursive: true })
   for (const m of Object.keys(MONTAGENS)) writeFileSync(`${pasta}/roda-${m}.svg`, painelRoda(preparar(m), resumo).svg())
   const desenhos = { mapa, ritmo, ultima }
@@ -349,8 +467,10 @@ async function gerarRoda(pasta) {
 
 function gerarFatias() {
   const pasta = new URL('fatias/', raiz)
+  // Começo com a pasta vazia, para não sobrar fatia de um projeto ou link que você tirou.
+  rmSync(pasta, { recursive: true, force: true })
   mkdirSync(pasta, { recursive: true })
-  const lista = [['banner', banner], ['link-1', (M) => botao(M, 0)], ['link-2', (M) => botao(M, 1)], ['bio', bio], ['projetos', projetos],
+  const lista = [['banner', banner], ...C.links.map((_, i) => [`link-${i + 1}`, (M) => botao(M, i)]), ['bio', bio], ['projetos', projetos],
     ...C.projetos.itens.map((_, i) => [`projeto-${i + 1}`, (M) => projeto(M, i)]), ['ferramentas', ferramentas], ['final', final]]
   for (const m of Object.keys(MONTAGENS)) {
     const M = preparar(m)
@@ -358,7 +478,8 @@ function gerarFatias() {
   }
 }
 
-// O README é só a pilha de fatias. align="top" e a ausência de espaços evitam frestas entre elas.
+// O README é só a pilha de fatias. O align="top" e a falta de espaços entre as imagens são o que evita frestas,
+// então não quebre essa linha. O <picture> escolhe entre a versão de computador e a de celular.
 function gerarReadme() {
   const img = (id, alt, w = '100%', base = 'fatias/') => {
     const [larga, estreita] = nomes(id)
@@ -367,20 +488,35 @@ function gerarReadme() {
   const link = (url, dentro) => `<a href="${url}">${dentro}</a>`
   const partes = [
     img('banner', C.nome),
-    ...C.links.map((l, i) => link(l.url, img(`link-${i + 1}`, l.texto, '50%'))),
+    ...C.links.map((l, i) => link(l.url, img(`link-${i + 1}`, l.texto, `${100 / C.links.length}%`))),
     img('bio', `${C.bio.titulo}. ${C.bio.paragrafos.join(' ')}`),
     img('roda', `${C.roda.titulo}. ${C.roda.legenda} Ao lado, minhas contribuições por semana nos últimos 12 meses.`, '100%', RODA_URL),
     ...linhasDeWidgets(C.widgets.mostrar).map((id) => {
       const fatia = img(id, ALT[id](C.widgets), '100%', RODA_URL)
-      return id === 'ultima' ? link(C.widgets.ultima.url, fatia) : fatia
+      return id === 'ultima' ? link(C.widgets.ultima.url ?? `https://github.com/${C.usuario}?tab=repositories`, fatia) : fatia
     }),
     img('projetos', C.projetos.titulo),
     ...C.projetos.itens.map((p, i) => link(p.url, img(`projeto-${i + 1}`, `${p.nome}. ${p.texto}`))),
     img('ferramentas', `${C.ferramentas.titulo}: ${C.ferramentas.icones.map(([, nome]) => nome).join(', ')}. ${C.ferramentas.texto}`),
     img('final', C.final.join(' ')),
   ]
-  writeFileSync(new URL('README.md', raiz), `<!-- Gerado por scripts/gerar-perfil.mjs. Para mudar um texto ou link, edite conteudo.json. -->\n<p align="center">${partes.join('')}</p>\n`)
+  writeFileSync(new URL('README.md', raiz), `<!-- Gerado por scripts/gerar-perfil.mjs. Para mudar um texto ou link, edite conteudo.json. Quer montar um igual? https://github.com/Daniel-Void/Daniel-Void/blob/main/GUIA.md -->\n<p align="center">${partes.join('')}</p>\n`)
 }
 
-if (process.argv[2] === 'roda') await gerarRoda(process.argv[3] ?? 'painel')
-else { gerarFatias(); gerarReadme() }
+// O GitHub só mostra o resultado depois do push. A prévia junta tudo numa página local, com números inventados.
+async function gerarPrevia() {
+  process.env.DADOS = fileURLToPath(new URL('scripts/dados-exemplo.json', raiz))
+  await gerarRoda(fileURLToPath(new URL('painel', raiz)))
+  const pilha = readFileSync(new URL('README.md', raiz), 'utf8').replaceAll(RODA_URL, 'painel/')
+  writeFileSync(new URL('previa.html', raiz), `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Prévia do perfil</title>
+<style>body{margin:24px 0;background:#0d1117}p{max-width:846px;margin:auto;font:16px/1.5 sans-serif}</style>${pilha}`)
+  console.log('Abra o previa.html no navegador. Estreite a janela para ver a versão de celular.')
+}
+
+const [modo, pasta] = process.argv.slice(2)
+if (modo === 'roda') await gerarRoda(pasta ?? 'painel')
+else {
+  gerarFatias()
+  gerarReadme()
+  if (modo === 'previa') await gerarPrevia()
+}

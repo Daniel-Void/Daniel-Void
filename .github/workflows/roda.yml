@@ -1,3 +1,5 @@
+# Esta Action mantém o perfil em dia sozinha. Ela roda a cada push na main e uma vez por dia.
+# Usa só o token que o GitHub já entrega para ela. Você não precisa criar chave nem segredo.
 name: Montar o perfil
 
 on:
@@ -5,7 +7,7 @@ on:
     branches:
       - main
   schedule:
-    - cron: "17 3 * * *" # 00h17 em Brasília
+    - cron: "17 3 * * *" # 00h17 em Brasília. O horário aqui é UTC, então some 3 horas ao seu.
   workflow_dispatch:
 
 permissions:
@@ -26,7 +28,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # Quem edita conteudo.json não precisa rodar nada: as fatias e o README são refeitos aqui.
+      # Editou o conteudo.json direto no site do GitHub? Pode deixar: as fatias e o README são refeitos aqui.
       - name: Refazer as fatias se algum texto mudou
         if: github.event_name == 'push'
         run: |
@@ -42,7 +44,8 @@ jobs:
       - name: Gerar a roda e os widgets com as contribuições de hoje
         run: node scripts/gerar-perfil.mjs roda painel
 
-      # A branch "painel" guarda só a versão mais recente das fatias que mudam todo dia.
+      # A branch "painel" guarda só a versão mais recente do que muda todo dia.
+      # Separei da main para o histórico não ganhar um commit por dia.
       - name: Publicar na branch painel
         working-directory: painel
         run: |

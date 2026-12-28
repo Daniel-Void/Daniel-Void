@@ -1,5 +1,7 @@
 {
+  "usuario": "Daniel-Void",
   "nome": "Daniel Void",
+  "artes": { "banner": "banner", "bio": "espaco", "roda": "roda", "projetos": "agachado", "ferramentas": "sprite", "final": "flutuando" },
   "links": [
     { "texto": "Portfólio", "url": "https://daniel.aethersingle.online/" },
     { "texto": "Aether", "url": "https://aethersingle.online/" }
@@ -21,7 +23,7 @@
     "mapa": { "titulo": "Mapa do ano" },
     "sequencia": { "titulo": "Sequência" },
     "semana": { "titulo": "Semana em golpes" },
-    "ultima": { "titulo": "Última adaptação", "url": "https://github.com/Daniel-Void?tab=repositories", "esconder": [] }
+    "ultima": { "titulo": "Última adaptação", "esconder": [] }
   },
   "projetos": {
     "titulo": "Projetos",

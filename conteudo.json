@@ -1,0 +1,50 @@
+{
+  "nome": "Daniel Void",
+  "links": [
+    { "texto": "Portfólio", "url": "https://daniel.aethersingle.online/" },
+    { "texto": "Aether", "url": "https://aethersingle.online/" }
+  ],
+  "bio": {
+    "titulo": "Desenvolvedor de experiências digitais e sistemas sob medida",
+    "paragrafos": [
+      "Combino front-end, animação, integração de serviços e direção visual para transformar ideias em produtos digitais consistentes.",
+      "Desenvolvo sites autorais, landing pages e sistemas personalizados. Também automatizo processos de clientes com Python e agentes de IA.",
+      "Detalhe visual precisa ter propósito, a ferramenta serve ao problema e o código continua compreensível depois do último commit."
+    ]
+  },
+  "roda": {
+    "titulo": "Adaptação",
+    "legenda": "A roda avança um cabo a cada dia em que eu contribuo no GitHub. No oitavo, ela completa a volta e recomeça."
+  },
+  "projetos": {
+    "titulo": "Projetos",
+    "itens": [
+      {
+        "nome": "Aether",
+        "url": "https://aethersingle.online/",
+        "texto": "Sites, landing pages, sistemas de gestão, automações e integrações desenvolvidos sob medida."
+      },
+      {
+        "nome": "Laboratório criativo",
+        "url": "https://daniel.aethersingle.online/",
+        "texto": "Experimentos com animação, interfaces imersivas, efeitos visuais e experiências web autorais."
+      },
+      {
+        "nome": "Sistemas integrados",
+        "url": "https://aethersingle.online/",
+        "texto": "Interfaces, bancos de dados, APIs e processos operacionais conectados, com menos tarefa manual no caminho."
+      }
+    ]
+  },
+  "ferramentas": {
+    "titulo": "Ferramentas",
+    "icones": [
+      ["html", "HTML"], ["css", "CSS"], ["javascript", "JavaScript"], ["typescript", "TypeScript"],
+      ["react", "React"], ["nextjs", "Next.js"], ["tailwind", "Tailwind CSS"], ["threejs", "Three.js"],
+      ["python", "Python"], ["java", "Java"], ["postgresql", "PostgreSQL"], ["git", "Git"],
+      ["github", "GitHub"], ["vercel", "Vercel"], ["figma", "Figma"], ["discord", "Discord"]
+    ],
+    "texto": "No dia a dia entram também GSAP, Framer Motion, Canvas e SVG animado, SQL, APIs REST, webhooks e bots de Discord, GitHub Actions, DNS e domínios."
+  },
+  "final": ["A estética chama atenção.", "A arquitetura sustenta o resultado.", "E se o código não se adapta, temos um problema."]
+}

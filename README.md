@@ -1,6 +1,6 @@
 <img src="assets/banner.webp" width="100%" alt="Daniel Void">
 
-<p align="center"><a href="https://daniel.aethersingle.online/"><img src="assets/botao-portfolio.webp" width="49%" alt="Portfólio"></a>&nbsp;<a href="https://aethersingle.online/"><img src="assets/botao-aether.webp" width="49%" alt="Aether"></a></p>
+<p align="center"><a href="https://daniel.aethersingle.online/"><img src="assets/botao-portfolio.webp" width="49.9%" alt="Portfólio"></a><a href="https://aethersingle.online/"><img src="assets/botao-aether.webp" width="49.9%" alt="Aether"></a></p>
 
 <img src="assets/arte-espaco.png" align="right" width="35%" alt="Mahoraga de pé sobre um céu de galáxias, em preto e branco">
 
@@ -16,9 +16,7 @@ Detalhe visual precisa ter propósito, a ferramenta serve ao problema e o códig
 
 <br clear="both">
 
-<img src="assets/titulo-adaptacao.webp" width="100%" alt="Adaptação">
-
-<picture>
+<img src="assets/titulo-adaptacao.webp" width="100%" alt="Adaptação"><picture>
   <source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/Daniel-Void/Daniel-Void/roda/roda-celular.svg">
   <img src="https://raw.githubusercontent.com/Daniel-Void/Daniel-Void/roda/roda.svg" width="100%" alt="Roda dourada de oito cabos ao lado do gráfico das minhas contribuições por semana nos últimos 12 meses">
 </picture>

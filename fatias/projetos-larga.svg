@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 846 350" width="846" height="350" role="img" aria-label="Projetos">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 846 350" width="846" height="350" preserveAspectRatio="none" role="img" aria-label="Projetos">
 <style>@keyframes cai{0%{transform:translate(0,0);opacity:0}15%,70%{opacity:var(--o)}100%{transform:translate(-92px,118px);opacity:0}}
 .l{opacity:0;animation:cai var(--c) linear var(--e) infinite}
 @keyframes aurab{0%,100%{opacity:.62}50%{opacity:1}}

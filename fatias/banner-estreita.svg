@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 140" width="420" height="140" role="img" aria-label="Daniel Void">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 140" width="420" height="140" preserveAspectRatio="none" role="img" aria-label="Daniel Void">
 <style>@keyframes vem{from{opacity:0}}
 @keyframes deriva{from{transform:translate(0,0)}to{transform:translate(-9px,7px)}}
 .tx{animation:vem 1.6s ease-out backwards,deriva 11s ease-in-out infinite alternate}

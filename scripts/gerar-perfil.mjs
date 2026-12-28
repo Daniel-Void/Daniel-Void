@@ -376,7 +376,7 @@ function gerarFatias() {
 function gerarReadme() {
   const img = (id, alt, w = '100%', base = 'fatias/') => {
     const [larga, estreita] = nomes(id)
-    return `<picture><source media="(max-width: 900px)" srcset="${base}${estreita}"><img align="top" width="${w}" src="${base}${larga}" alt="${escapar(alt)}"></picture>`
+    return `<picture><source media="(max-width: 1011px)" srcset="${base}${estreita}"><img align="top" width="${w}" src="${base}${larga}" alt="${escapar(alt)}"></picture>`
   }
   const link = (url, dentro) => `<a href="${url}">${dentro}</a>`
   const partes = [

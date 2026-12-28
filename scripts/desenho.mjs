@@ -63,7 +63,7 @@ export class Fatia {
   // Texto corrido: cada palavra surge na sua vez e depois passa uma onda calma.
   texto(texto, { x, y, tam, limite = 9999, fonte = 'texto', cor = COR.osso, altura = 1.5, inicio = 0.3, ancora = 'inicio', ciclo = 15 }) {
     this.estilo('palavra', `@keyframes surge{from{opacity:0;transform:translateY(420px)}}
-@keyframes onda{0%,7%,100%{opacity:1;transform:translateY(0)}3.5%{opacity:.5;transform:translateY(-110px)}}
+@keyframes onda{0%,7%,100%{opacity:1;transform:translateY(0)}3.5%{opacity:.7;transform:translateY(-110px)}}
 .p{animation:surge .7s cubic-bezier(.2,.7,.2,1) var(--e) backwards,onda ${ciclo}s ease-in-out calc(var(--e) + 5s) infinite}`)
     // estreita a coluna aos poucos para a última linha não ficar com uma palavra solta
     let linhas = quebrar(texto, fonte, tam, limite)
@@ -131,7 +131,7 @@ export class Fatia {
 
   svg() {
     const letras = [...this.glifos.values()].map(([id, d]) => `<path id="${id}" d="${d}"/>`).join('')
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${this.w} ${this.h}" width="${this.w}" height="${this.h}" role="img" aria-label="${escapar(this.rotulo)}">
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${this.w} ${this.h}" width="${this.w}" height="${this.h}" preserveAspectRatio="none" role="img" aria-label="${escapar(this.rotulo)}">
 <style>${[...this.css.values()].join('\n')}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>
 <defs><clipPath id="borda"><path d="${borda(this)}"/></clipPath>${letras}${this.defs.join('')}</defs>

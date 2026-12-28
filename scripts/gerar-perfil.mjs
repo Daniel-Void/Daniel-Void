@@ -2,12 +2,13 @@
 //   node scripts/gerar-perfil.mjs          fatias/ e README.md
 //   node scripts/gerar-perfil.mjs roda X   só a fatia da roda, com as contribuições de hoje, na pasta X
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { COR, Fatia, escapar, forma, medir, n, pincelada, risco, sorteio, tons } from './desenho.mjs'
+import { COR, Fatia, contador, escapar, forma, medir, n, pincelada, risco, sorteio, tons } from './desenho.mjs'
 import { dadosDoPerfil, resumir } from './contribuicoes.mjs'
+import { ALTURAS, ALT, FUNDO_WIDGETS, linhasDeWidgets, mapa, ritmo, ultima } from './widgets.mjs'
 
 const raiz = new URL('../', import.meta.url)
 const C = JSON.parse(readFileSync(new URL('conteudo.json', raiz)))
-const RODA_URL = 'https://raw.githubusercontent.com/Daniel-Void/Daniel-Void/painel/'
+const RODA_URL = `https://raw.githubusercontent.com/Daniel-Void/Daniel-Void/${process.env.PAINEL || 'painel'}/`
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
 
 // Duas montagens com as mesmas fatias: larga para computador, estreita para celular.
@@ -46,12 +47,13 @@ const FUNDO = {
 
 function preparar(nome) {
   const { L, alturas: a } = MONTAGENS[nome]
-  const linhas = [['banner', a.banner], ['links', a.links], ['bio', a.bio], ['roda', a.roda], ['projetos', a.projetos],
+  const linhas = [['banner', a.banner], ['links', a.links], ['bio', a.bio], ['roda', a.roda],
+    ...linhasDeWidgets(C.widgets.mostrar).map((id) => [id, ALTURAS[nome](id, C.widgets.mostrar)]), ['projetos', a.projetos],
     ...C.projetos.itens.map((_, i) => [`projeto${i + 1}`, a.projeto]), ['ferramentas', a.ferramentas], ['final', a.final]]
   const y = {}, h = {}
   let soma = 0
   for (const [id, alt] of linhas) { y[id] = soma; h[id] = alt; soma += alt }
-  const fundo = linhas.flatMap(([id]) => (FUNDO[nome][id] ?? []).map(([g, x, dy, ...r]) => [g, x, y[id] + dy, ...r]))
+  const fundo = linhas.flatMap(([id]) => (FUNDO[nome][id] ?? FUNDO_WIDGETS[nome][id] ?? []).map(([g, x, dy, ...r]) => [g, x, y[id] + dy, ...r]))
   const nova = (id, rotulo, x = 0, w = L) => {
     const f = new Fatia({ w, h: h[id], x, y: y[id], total: soma, L, rotulo })
     if (id !== 'banner') f.fundo(fundo)
@@ -193,25 +195,6 @@ function rodaDourada(f, cx, cy, tam, nivel) {
   f.add(`<g transform="translate(${cx} ${cy}) scale(${n((tam / 256) * 100) / 100})"><circle class="aura" r="185" fill="url(#halo)"/>
 ${[0, 1, 2, 3, 4, 5, 6, 7].map((i) => `<g transform="rotate(${i * 45})"><path class="fa" fill="${COR.brilho}" d="M-1.6 0L0 -22L1.6 0L0 7Z"/></g>`).join('')}
 <g class="chega"><g class="roda">${par('#B9B4A6', COR.osso)}<g clip-path="url(#ganhos)">${par(COR.ouro, COR.brilho)}</g></g></g></g>`)
-}
-
-// Contador: cada algarismo rola até o valor, e a última casa repete o rolar de tempos em tempos.
-function contador(f, valor, { x, y, tam, fonte, cor = COR.osso, inicio }) {
-  let px = x
-  ;[...String(valor)].forEach((c, i) => {
-    const w = (/\d/.test(c) ? Math.max(...'0123456789'.split('').map((d) => medir(d, fonte, tam))) : medir(c, fonte, tam)), alt = tam * 1.15
-    const cen = (d) => (w - medir(d, fonte, tam)) / 2
-    if (!/\d/.test(c)) { f.add(`<g fill="${cor}" transform="translate(${n(px)} ${n(y)}) scale(${n(tam / 10) / 100})">${f.palavra(c, fonte)}</g>`); px += w; return }
-    const alvo = +c + 10, id = `rl${f.css.size}`
-    f.defs.push(`<clipPath id="c${id}"><rect x="${n(px - 1)}" y="${n(y - tam * 0.86)}" width="${n(w + 2)}" height="${n(tam * 1.04)}"/></clipPath>`)
-    f.estilo(id, `@keyframes ${id}{0%{transform:translateY(0)}9%,100%{transform:translateY(-${n(alvo * alt)}px)}}
-.${id}{transform:translateY(-${n(alvo * alt)}px);animation:${id} 22s cubic-bezier(.15,.8,.15,1) ${n(inicio + i * 0.18)}s infinite backwards}`)
-    let fita = ''
-    for (let d = 0; d <= alvo; d++) fita += `<g transform="translate(${n(px + cen(String(d % 10)))} ${n(y + d * alt)}) scale(${n(tam / 10) / 100})">${f.palavra(String(d % 10), fonte)}</g>`
-    f.add(`<g clip-path="url(#c${id})" fill="${cor}"><g class="${id}">${fita}</g></g>`)
-    px += w
-  })
-  return px - x
 }
 
 function grafico(f, x, y, largura, altura, semanas, tam) {
@@ -359,6 +342,9 @@ async function gerarRoda(pasta) {
   mkdirSync(pasta, { recursive: true })
   if (process.env.GUARDAR_DADOS) writeFileSync(`${pasta}/dados.json`, JSON.stringify(dados))
   for (const m of Object.keys(MONTAGENS)) writeFileSync(`${pasta}/roda-${m}.svg`, painelRoda(preparar(m), resumo).svg())
+  const desenhos = { mapa, ritmo, ultima }
+  for (const m of Object.keys(MONTAGENS))
+    for (const id of linhasDeWidgets(C.widgets.mostrar)) writeFileSync(`${pasta}/${id}-${m}.svg`, desenhos[id](preparar(m), resumo, C.widgets).svg())
   console.log(`Roda em ${resumo.nivel}/8, ${resumo.ativos} dias ativos, ${resumo.totalAno} contribuições em 12 meses.`)
 }
 
@@ -385,6 +371,10 @@ function gerarReadme() {
     ...C.links.map((l, i) => link(l.url, img(`link-${i + 1}`, l.texto, '50%'))),
     img('bio', `${C.bio.titulo}. ${C.bio.paragrafos.join(' ')}`),
     img('roda', `${C.roda.titulo}. ${C.roda.legenda} Ao lado, minhas contribuições por semana nos últimos 12 meses.`, '100%', RODA_URL),
+    ...linhasDeWidgets(C.widgets.mostrar).map((id) => {
+      const fatia = img(id, ALT[id](C.widgets), '100%', RODA_URL)
+      return id === 'ultima' ? link(C.widgets.ultima.url, fatia) : fatia
+    }),
     img('projetos', C.projetos.titulo),
     ...C.projetos.itens.map((p, i) => link(p.url, img(`projeto-${i + 1}`, `${p.nome}. ${p.texto}`))),
     img('ferramentas', `${C.ferramentas.titulo}: ${C.ferramentas.icones.map(([, nome]) => nome).join(', ')}. ${C.ferramentas.texto}`),

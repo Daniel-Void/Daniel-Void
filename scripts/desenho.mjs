@@ -198,3 +198,22 @@ export function risco(w, e, r) {
 }
 
 export const tons = (niveis) => niveis.map(([cor, d]) => `<path fill-rule="evenodd" fill="${cor}" d="${d}"/>`).join('')
+
+// Contador: cada algarismo rola até o valor, e a última casa repete o rolar de tempos em tempos.
+export function contador(f, valor, { x, y, tam, fonte, cor = COR.osso, inicio }) {
+  let px = x
+  ;[...String(valor)].forEach((c, i) => {
+    const w = (/\d/.test(c) ? Math.max(...'0123456789'.split('').map((d) => medir(d, fonte, tam))) : medir(c, fonte, tam)), alt = tam * 1.15
+    const cen = (d) => (w - medir(d, fonte, tam)) / 2
+    if (!/\d/.test(c)) { f.add(`<g fill="${cor}" transform="translate(${n(px)} ${n(y)}) scale(${n(tam / 10) / 100})">${f.palavra(c, fonte)}</g>`); px += w; return }
+    const alvo = +c + 10, id = `rl${f.css.size}`
+    f.defs.push(`<clipPath id="c${id}"><rect x="${n(px - 1)}" y="${n(y - tam * 0.86)}" width="${n(w + 2)}" height="${n(tam * 1.04)}"/></clipPath>`)
+    f.estilo(id, `@keyframes ${id}{0%{transform:translateY(0)}9%,100%{transform:translateY(-${n(alvo * alt)}px)}}
+.${id}{transform:translateY(-${n(alvo * alt)}px);animation:${id} 22s cubic-bezier(.15,.8,.15,1) ${n(inicio + i * 0.18)}s infinite backwards}`)
+    let fita = ''
+    for (let d = 0; d <= alvo; d++) fita += `<g transform="translate(${n(px + cen(String(d % 10)))} ${n(y + d * alt)}) scale(${n(tam / 10) / 100})">${f.palavra(String(d % 10), fonte)}</g>`
+    f.add(`<g clip-path="url(#c${id})" fill="${cor}"><g class="${id}">${fita}</g></g>`)
+    px += w
+  })
+  return px - x
+}

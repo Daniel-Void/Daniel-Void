@@ -3,7 +3,7 @@
 //   node scripts/gerar-perfil.mjs roda X   só a fatia da roda, com as contribuições de hoje, na pasta X
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { COR, Fatia, escapar, forma, medir, n, pincelada, risco, sorteio, tons } from './desenho.mjs'
-import { resumoDoPerfil } from './contribuicoes.mjs'
+import { dadosDoPerfil, resumir } from './contribuicoes.mjs'
 
 const raiz = new URL('../', import.meta.url)
 const C = JSON.parse(readFileSync(new URL('conteudo.json', raiz)))
@@ -355,8 +355,9 @@ function final(M) {
 const nomes = (id) => [`${id}-larga.svg`, `${id}-estreita.svg`]
 
 async function gerarRoda(pasta) {
-  const resumo = await resumoDoPerfil()
+  const dados = await dadosDoPerfil(), resumo = resumir(dados)
   mkdirSync(pasta, { recursive: true })
+  if (process.env.GUARDAR_DADOS) writeFileSync(`${pasta}/dados.json`, JSON.stringify(dados))
   for (const m of Object.keys(MONTAGENS)) writeFileSync(`${pasta}/roda-${m}.svg`, painelRoda(preparar(m), resumo).svg())
   console.log(`Roda em ${resumo.nivel}/8, ${resumo.ativos} dias ativos, ${resumo.totalAno} contribuições em 12 meses.`)
 }

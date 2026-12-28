@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - widgets # só durante a prévia
   schedule:
     - cron: "17 3 * * *" # 00h17 em Brasília
   workflow_dispatch:
@@ -12,7 +13,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: perfil
+  group: perfil-${{ github.ref_name }}
   cancel-in-progress: true
 
 jobs:
@@ -23,6 +24,9 @@ jobs:
       contents: write
     env:
       GITHUB_TOKEN: ${{ github.token }}
+      # A prévia publica à parte, para não mexer na fatia do perfil no ar.
+      PAINEL: ${{ github.ref_name == 'widgets' && 'painel-previa' || 'painel' }}
+      GUARDAR_DADOS: ${{ github.ref_name == 'widgets' && '1' || '' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -46,9 +50,9 @@ jobs:
       - name: Publicar na branch painel
         working-directory: painel
         run: |
-          git init -q -b painel
+          git init -q -b "$PAINEL"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add .
           git commit -q -m "Atualiza a roda"
-          git push -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" painel
+          git push -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$PAINEL"

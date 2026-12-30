@@ -158,12 +158,13 @@ function sequencia(f, C, r, x, y, largura) {
   f.texto(fraseSequencia(r), { x, y: base + 30, tam: 16, limite: largura, altura: 1.4, cor: COR.osso, inicio: 1.8 })
 }
 
+const COMO_LER = 'Quanto mais alto o golpe, mais contribuições.'
 const maisForte = (d) => {
   const maior = Math.max(...d)
-  return maior ? `${DIAS_LONGOS[d.indexOf(maior)]} é o dia mais forte, com ${numero(maior)}.` : 'Os golpes aparecem na próxima contribuição.'
+  return maior ? ` ${DIAS_LONGOS[d.indexOf(maior)]} lidera.` : ''
 }
 const fraseSemana = ({ porDiaDaSemana: d, totalAno }) =>
-  `Contribuições no GitHub por dia da semana, em 12 meses: ${d.map((v, i) => `${DIAS_LONGOS[i].toLowerCase()} ${numero(v)}`).join(', ')}. Total de ${numero(totalAno)}. ${maisForte(d)}`
+  `Contribuições no GitHub por dia da semana, em 12 meses: ${d.map((v, i) => `${DIAS_LONGOS[i].toLowerCase()} ${numero(v)}`).join(', ')}. Total de ${numero(totalAno)}.${maisForte(d)} ${COMO_LER}`
 
 // Sete golpes, com a altura proporcional às contribuições de cada dia da semana.
 function semana(f, C, r, x, y, largura) {
@@ -184,8 +185,9 @@ function semana(f, C, r, x, y, largura) {
   })
   // O total sai da mesma soma do mapa do ano, então os dois sempre batem.
   const w = contador(f, numero(r.totalAno), { x, y: base + 50, tam: 21, fonte: 'forte', cor: COR.claro, inicio: 1.8 })
-  f.texto(`${plural(r.totalAno, 'contribuição', 'contribuições')} somando os sete dias`, { x: x + w + 7, y: base + 50, tam: 16, inicio: 2.2 })
-  f.texto(maisForte(d), { x, y: base + 73, tam: 16, inicio: 2.6 })
+  f.texto(`${plural(r.totalAno, 'contribuição', 'contribuições')} no total.${maisForte(d)}`, { x: x + w + 7, y: base + 50, tam: 16, inicio: 2.2 })
+  // E explico o desenho: cada golpe é uma barra do gráfico.
+  f.texto(COMO_LER, { x, y: base + 73, tam: 16, inicio: 2.6 })
 }
 
 // ---------- última adaptação ----------

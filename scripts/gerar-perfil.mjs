@@ -429,7 +429,7 @@ function final(M) {
 <g class="sb"><g class="fl"><g transform="translate(${n(x)} ${n(y)}) scale(${e})"><path d="${A.sil}"/>${tons(A.p)}</g></g></g>`)
   const [a, b, c] = C.final
   if (W) {
-    const t = 21, bloco = (txt, bx, anc, ini) => quebrarTitulo(txt, t, 220).forEach((l, i) => f.titulo(l, { x: bx, y: 190 + i * 31, tam: t, ancora: anc, inicio: ini + i * 0.3, ciclo: 17, pincel: i === 0, max: 220 }))
+    const t = 21, bloco = (txt, bx, anc, ini) => quebrarTitulo(txt, t, 190).forEach((l, i) => f.titulo(l, { x: bx, y: 190 + i * 31, tam: t, ancora: anc, inicio: ini + i * 0.3, ciclo: 17, pincel: i === 0, max: 220 }))
     bloco(a, 44, 'inicio', 0.8); bloco(b, M.L - 44, 'fim', 1.6)
     f.titulo(c, { x: meio, y: 478, tam: t, inicio: 2.6, ciclo: 17, max: 758 })
   } else {

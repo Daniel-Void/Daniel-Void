@@ -23,7 +23,7 @@ export const ALT = {
   mapa: (W) => `${W.mapa.titulo}: um traço para cada dia dos últimos 12 meses, mais forte quando contribuí mais.`,
   ritmo: (W) => noRitmo(W.mostrar).map((id) => ({
     sequencia: `${W.sequencia.titulo}: meus dias seguidos de contribuição, ao lado do recorde.`,
-    semana: `${W.semana.titulo}: contribuições dos últimos 12 meses por dia da semana.`,
+    semana: `${W.semana.titulo}: contribuições no GitHub por dia da semana, nos últimos 12 meses, com a soma total.`,
   })[id]).join(' '),
   ultima: (W) => `${W.ultima.titulo}: o projeto público em que mexi por último.`,
 }
@@ -158,15 +158,19 @@ function sequencia(f, C, r, x, y, largura) {
   f.texto(fraseSequencia(r), { x, y: base + 30, tam: 16, limite: largura, altura: 1.4, cor: COR.osso, inicio: 1.8 })
 }
 
-const fraseSemana = ({ porDiaDaSemana: d }) => {
+const maisForte = (d) => {
   const maior = Math.max(...d)
-  return maior ? `${DIAS_LONGOS[d.indexOf(maior)]} é o dia mais forte, com ${numero(maior)} contribuições em 12 meses.` : 'Ainda sem contribuições em 12 meses.'
+  return maior ? `${DIAS_LONGOS[d.indexOf(maior)]} é o dia mais forte, com ${numero(maior)}.` : 'Os golpes aparecem na próxima contribuição.'
 }
+const fraseSemana = ({ porDiaDaSemana: d, totalAno }) =>
+  `Contribuições no GitHub por dia da semana, em 12 meses: ${d.map((v, i) => `${DIAS_LONGOS[i].toLowerCase()} ${numero(v)}`).join(', ')}. Total de ${numero(totalAno)}. ${maisForte(d)}`
 
 // Sete golpes, com a altura proporcional às contribuições de cada dia da semana.
 function semana(f, C, r, x, y, largura) {
-  const d = r.porDiaDaSemana, maior = Math.max(...d, 1), base = y + 218, alt = 112, passo = (largura - 26) / 7
+  const d = r.porDiaDaSemana, maior = Math.max(...d, 1), base = y + 236, alt = 104, passo = (largura - 26) / 7
   tituloMeio(f, C.titulo, x, y, largura, 0.7)
+  // Digo logo embaixo do título o que os números contam, para ninguém precisar adivinhar.
+  f.texto('Contribuições no GitHub por dia da semana, em 12 meses', { x: x + largura / 2, y: y + 88, tam: 14, ancora: 'meio', inicio: 1, ciclo: 1e4 })
   f.estilo('golpe', `@keyframes golpeia{0%{transform:scale(0)}2.2%{transform:scale(1.08)}3.2%,100%{transform:scale(1)}}
 .go{animation:golpeia 24s cubic-bezier(.1,.9,.2,1) var(--e) infinite backwards}
 @keyframes lampejo{0%{opacity:0;transform:scale(.6)}1%{opacity:1}3%,100%{opacity:0;transform:scale(1.12)}}
@@ -178,7 +182,10 @@ function semana(f, C, r, x, y, largura) {
     f.texto(numero(v), { x: px + h * INC + 3, y: base - h - 7, tam: 14.5, ancora: 'meio', fonte: forte ? 'forte' : 'texto', cor: forte ? COR.claro : COR.apagado, inicio: e + 0.2, ciclo: 1e4 })
     f.texto(DIAS[i], { x: px + 7, y: base + 20, tam: 14.5, ancora: 'meio', cor: forte ? COR.claro : COR.apagado, inicio: 0.9, ciclo: 1e4 })
   })
-  f.texto(fraseSemana(r), { x, y: base + 48, tam: 16, limite: largura, altura: 1.4, inicio: 2.4 })
+  // O total sai da mesma soma do mapa do ano, então os dois sempre batem.
+  const w = contador(f, numero(r.totalAno), { x, y: base + 50, tam: 21, fonte: 'forte', cor: COR.claro, inicio: 1.8 })
+  f.texto(`${plural(r.totalAno, 'contribuição', 'contribuições')} somando os sete dias`, { x: x + w + 7, y: base + 50, tam: 16, inicio: 2.2 })
+  f.texto(maisForte(d), { x, y: base + 73, tam: 16, inicio: 2.6 })
 }
 
 // ---------- última adaptação ----------
